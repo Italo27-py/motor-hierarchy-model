@@ -43,21 +43,7 @@ def construir_matriz(itens, julgamentos):
         raise ValueError
     return matriz
 
-itens = ["custo", "qualidade", "prazo"]
-
-# O Python gera automaticamente: [('custo', 'qualidade'), ('custo', 'prazo'), ('qualidade', 'prazo')]
-pares = list(combinations(itens, 2))
-valores = [3, 5, 2]  # notas na mesma ordem dos pares
-
-julgamentos = dict(zip(pares, valores))
-matriz = construir_matriz(itens, julgamentos)
-
-print("Dicionário gerado:", julgamentos)
-print("\nMatriz AHP:\n", matriz)
-
-
 #=================#
-#Somar cada coluna
 
 def calcular_prioridades(matriz): #Metodo do autovetor (saaty)
     matriz = np.asarray(matriz, dtype=float)
@@ -80,3 +66,51 @@ def calcular_prioridades(matriz): #Metodo do autovetor (saaty)
     # Extrair e normalizar o autovetor correspondente ao maior autovalor
     autovetor_principal = np.abs(autovetores[:, indice_maior_autovalor].real)
     pesos = autovetor_principal / np.sum(autovetor_principal)
+
+    # Retornar os pesos normalizados e o maior autovalor
+
+    return pesos, lambda_max
+    
+def calcular_consistencia(matriz, lambda_max):
+    n = matriz.shape[0]
+    if n < 2:
+        raise ValueError("A matriz deve ter dimensão pelo menos 2x2.")
+    if lambda_max <= 0:
+        raise ValueError("O maior autovalor deve ser positivo.")
+
+    # Índice de Consistência (CI)
+    CI = max(0.0, (lambda_max - n) / (n - 1))
+
+    # Índice Aleatório (RI) para matrizes de ordem 1 a 10
+    RI_dict = {1: 0.00, 2: 0.00, 3: 0.58, 4: 0.90, 5: 1.12,
+               6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49}
+    
+    RI = RI_dict.get(n, None)
+    if RI is None:
+        raise ValueError(f"Índice Aleatório não definido para matrizes de ordem {n}.")
+
+    # Razão de Consistência (CR)
+    CR = 0.0 if RI == 0 else CI / RI
+
+    return CI, CR
+
+
+if __name__ == "__main__":
+    itens = ["custo", "qualidade", "prazo"]
+    pares = list(combinations(itens, 2))
+    valores = [3, 5, 2]
+
+    julgamentos = dict(zip(pares, valores))
+    matriz = construir_matriz(itens, julgamentos)
+    pesos, lambda_max = calcular_prioridades(matriz)
+    CI, CR = calcular_consistencia(matriz, lambda_max)
+
+    print("Dicionário gerado:", julgamentos)
+    print("\nMatriz AHP:\n", matriz)
+    print("\nPrioridades:")
+    for item, peso in zip(itens, pesos):
+        print(f"  {item}: {peso:.4f} ({peso * 100:.2f}%)")
+    print(f"\nLambda máx: {lambda_max:.4f}")
+    print(f"Índice de Consistência: {CI:.4f}")
+    print(f"Razão de Consistência: {CR:.4f}")
+    
