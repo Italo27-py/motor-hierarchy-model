@@ -57,4 +57,26 @@ print("\nMatriz AHP:\n", matriz)
 
 
 #=================#
-def calcular_prioridades(matriz):
+#Somar cada coluna
+
+def calcular_prioridades(matriz): #Metodo do autovetor (saaty)
+    matriz = np.asarray(matriz, dtype=float)
+    if matriz.ndim != 2 or matriz.shape[0] != matriz.shape[1]:
+        raise ValueError("A matriz deve ser quadrada.")
+    if matriz.shape[0] < 2:
+        raise ValueError("A matriz deve ter dimensão pelo menos 2x2.")
+    if np.any(matriz <= 0):
+        raise ValueError("Todos os elementos da matriz devem ser positivos.")
+
+    # Calcular o autovetor principal
+    autovalores, autovetores = np.linalg.eig(matriz)
+    # autovalores é um vetor 1D com os n autovalores da matriz
+    # autovetores é uma matriz 2D onde cada coluna é um autovetor correspondente ao autovalor na mesma posição do vetor autovalores
+    
+    # Encontrar o índice do maior autovalor
+    indice_maior_autovalor = np.argmax(autovalores.real)
+    lambda_max = float(autovalores[indice_maior_autovalor].real)
+    
+    # Extrair e normalizar o autovetor correspondente ao maior autovalor
+    autovetor_principal = np.abs(autovetores[:, indice_maior_autovalor].real)
+    pesos = autovetor_principal / np.sum(autovetor_principal)
