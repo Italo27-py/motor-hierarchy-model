@@ -55,3 +55,6 @@ matriz = construir_matriz(itens, julgamentos)
 print("Dicionário gerado:", julgamentos)
 print("\nMatriz AHP:\n", matriz)
 
+
+#=================#
+def calcular_prioridades(matriz):
