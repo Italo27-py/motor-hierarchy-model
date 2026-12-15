@@ -1,5 +1,12 @@
 import numpy as np
 from itertools import combinations
+
+# Tabela de Índice Aleatório (RI) de Saaty para matrizes de ordem 1 a 15
+RI_TABELA = {
+    1: 0.00, 2: 0.00, 3: 0.58, 4: 0.90, 5: 1.12,
+    6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49,
+    11: 1.51, 12: 1.48, 13: 1.56, 14: 1.57, 15: 1.59,
+}
 #=================#
 
 def construir_matriz(itens, julgamentos):
@@ -33,14 +40,14 @@ def construir_matriz(itens, julgamentos):
         j = indices[item_b]
         par = min(i,j), max(i,j)
         if par in pares_vistos:
-            raise ValueError
+            raise ValueError(f"Julgamento duplicado para o par: ({item_a}, {item_b})")
         pares_vistos.add(par)
 
         matriz[i, j] = valor
         matriz[j, i] = 1 / valor
 
     if np.any(matriz == 0):
-        raise ValueError
+        raise ValueError ("Todos os pares de itens devem ser julgados.")
     return matriz
 
 #=================#
@@ -72,6 +79,9 @@ def calcular_prioridades(matriz): #Metodo do autovetor (saaty)
     return pesos, lambda_max
     
 def calcular_consistencia(matriz, lambda_max):
+    matriz = np.asarray(matriz, dtype=float)
+    if matriz.ndim != 2 or matriz.shape[0] != matriz.shape[1]:
+        raise ValueError("A matriz deve ser quadrada.")
     n = matriz.shape[0]
     if n < 2:
         raise ValueError("A matriz deve ter dimensão pelo menos 2x2.")
@@ -81,11 +91,7 @@ def calcular_consistencia(matriz, lambda_max):
     # Índice de Consistência (CI)
     CI = max(0.0, (lambda_max - n) / (n - 1))
 
-    # Índice Aleatório (RI) para matrizes de ordem 1 a 10
-    RI_dict = {1: 0.00, 2: 0.00, 3: 0.58, 4: 0.90, 5: 1.12,
-               6: 1.24, 7: 1.32, 8: 1.41, 9: 1.45, 10: 1.49}
-    
-    RI = RI_dict.get(n, None)
+    RI = RI_TABELA.get(n, None)
     if RI is None:
         raise ValueError(f"Índice Aleatório não definido para matrizes de ordem {n}.")
 
@@ -93,6 +99,50 @@ def calcular_consistencia(matriz, lambda_max):
     CR = 0.0 if RI == 0 else CI / RI
 
     return CI, CR
+
+
+def agregar_hierarquia(criterios, pesos_criterios, alternativas, pesos_alternativas):
+    pesos_criterios = np.asarray(pesos_criterios, dtype=float)
+
+    if len(criterios) < 2:
+        raise ValueError("É necessário informar pelo menos 2 critérios.")
+    if len(set(criterios)) != len(criterios):
+        raise ValueError("A lista de critérios não pode conter nomes repetidos.")
+    if len(alternativas) < 2:
+        raise ValueError("É necessário informar pelo menos 2 alternativas.")
+    if len(set(alternativas)) != len(alternativas):
+        raise ValueError("A lista de alternativas não pode conter nomes repetidos.")
+    if pesos_criterios.ndim != 1 or pesos_criterios.shape[0] != len(criterios):
+        raise ValueError("O número de pesos de critérios não corresponde ao número de critérios.")
+    if np.any(pesos_criterios < 0):
+        raise ValueError("Os pesos dos critérios não podem ser negativos.")
+    if not np.isclose(np.sum(pesos_criterios), 1.0):
+        raise ValueError("Os pesos dos critérios devem somar 1.")
+
+    if set(pesos_alternativas.keys()) != set(criterios):
+        raise ValueError("As chaves do dicionário de pesos de alternativas devem corresponder aos critérios.")
+
+    colunas = []
+    for criterio in criterios:
+        pesos_locais = np.asarray(pesos_alternativas[criterio], dtype=float)
+        if pesos_locais.ndim != 1 or len(pesos_locais) != len(alternativas):
+            raise ValueError(f"O número de pesos de alternativas para o critério '{criterio}' não corresponde ao número de alternativas.")
+        if np.any(pesos_locais < 0):
+            raise ValueError(f"Os pesos das alternativas para o critério '{criterio}' não podem ser negativos.")
+        if not np.isclose(np.sum(pesos_locais), 1.0):
+            raise ValueError(f"Os pesos das alternativas para o critério '{criterio}' devem somar 1.")
+        colunas.append(pesos_locais)
+
+    matriz_desempenho = np.column_stack(colunas)
+    pontuacoes_finais = matriz_desempenho @ pesos_criterios
+
+    ranking = sorted(
+        [(alt, float(score)) for alt, score in zip(alternativas, pontuacoes_finais)],
+        key=lambda x: x[1],
+        reverse=True,
+    )
+
+    return ranking
 
 
 if __name__ == "__main__":
@@ -107,10 +157,22 @@ if __name__ == "__main__":
 
     print("Dicionário gerado:", julgamentos)
     print("\nMatriz AHP:\n", matriz)
-    print("\nPrioridades:")
+    print("\nPrioridades dos critérios:")
     for item, peso in zip(itens, pesos):
         print(f"  {item}: {peso:.4f} ({peso * 100:.2f}%)")
     print(f"\nLambda máx: {lambda_max:.4f}")
     print(f"Índice de Consistência: {CI:.4f}")
     print(f"Razão de Consistência: {CR:.4f}")
+
+    # Exemplo rápido da agregação hierárquica
+    alternativas = ["Fornecedor A", "Fornecedor B", "Fornecedor C"]
+    pesos_alternativas = {
+        "custo": [0.60, 0.30, 0.10],
+        "qualidade": [0.20, 0.50, 0.30],
+        "prazo": [0.25, 0.25, 0.50],
+    }
+    ranking = agregar_hierarquia(itens, pesos, alternativas, pesos_alternativas)
+    print("\nRanking final das alternativas:")
+    for pos, (alt, score) in enumerate(ranking, start=1):
+        print(f"  {pos}º {alt}: {score:.4f} ({score * 100:.2f}%)")
     
